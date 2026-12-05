@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  domain-tests:
+    name: Domain 单元测试
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift test
+        run: swift test
+
+  app-build:
+    name: App 构建（不签名）
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: xcodebuild
+        run: |
+          xcodebuild -project HideWindow.xcodeproj \
+            -scheme HideWindow \
+            -configuration Debug \
+            -derivedDataPath ./DerivedData \
+            build CODE_SIGNING_ALLOWED=NO
+
+  policy:
+    name: 私有 API 静态检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 禁止私有符号
+        run: |
+          if grep -rn "_silgen_name\|CGSMainConnectionID\|CGSCopyManagedDisplaySpaces\|SkyLight" Sources/; then
+            echo "::error::发现私有 API 符号，禁止合入"
+            exit 1
+          fi
+          echo "未发现私有 API 符号"

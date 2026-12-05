@@ -103,7 +103,7 @@
 
 **工程**
 - [ ] `arm64` + `x86_64` 通用二进制
-- [ ] 最低系统 macOS 13.5（`SMAppService` 要求 ≥ 13）
+- [ ] 最低系统 macOS 13.5（App target 部署目标；SwiftPM 只能写 `.v13`）
 - [ ] 依赖版本锁定（无 branch/main 引用）
 - [ ] CI 三件事：构建、单测、`grep -rn "CGS\|_silgen_name\|SkyLight"` 必须为空
 

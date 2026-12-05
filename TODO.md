@@ -7,7 +7,7 @@
 | # | 事项 | 优先级 | 说明 |
 |---|---|---|---|
 | Q1 | 产品名 `hide-window` 商标与 App Store 可用性核查 | P1 | 暂定名；上架或正式发布前必须查重（含 GitHub、App Store、商标库） |
-| Q2 | 最低系统版本 | P1 | 当前 Package 设 macOS 13；`SMAppService` 需 ≥ 13，上游同类工具用 13.5，建议对齐 13.5 |
+| ~~Q2~~ | ~~最低系统版本~~ | 已定 | **定案：macOS 13.5**（App target 部署目标）。SwiftPM 无法表达 `.v13_5`，`Package.swift` 保持 `.v13` 作下限 |
 | Q3 | 是否上架 Mac App Store | P2 | 走 App Store 需沙盒与权限策略调整，与"改其他应用窗口"天然冲突，预计只能官网分发 |
 | Q4 | 是否需要 Windows/Linux 版本 | P3 | 当前架构的 Domain 层已与平台无关，理论可复用 |
 

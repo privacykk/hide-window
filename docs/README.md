@@ -36,6 +36,8 @@
 | [02-architecture.md](02-architecture.md) | 全新模块设计、状态机、坐标系契约、几何公式、并发与可观测性 | A + B |
 | [03-public-api-map.md](03-public-api-map.md) | 每项能力对应的**公开 API**、权限矩阵、私有 API 禁用清单、可复用 MIT 依赖 | A（附录不给 B） |
 | [04-roadmap-testplan.md](04-roadmap-testplan.md) | 里程碑 M0–M7、验收标准、测试矩阵、发布检查清单 | A + B |
+| [05-preferences-schema.md](05-preferences-schema.md) | 设置项键名、类型、默认值、迁移策略 | A + B |
+| [06-permission-onboarding.md](06-permission-onboarding.md) | 辅助功能权限状态机、文案、降级路径 | A + B |
 
 ---
 
@@ -64,7 +66,7 @@
 
 ## 五、进度勾选
 
-- [ ] M0 规格冻结 + 骨架 + 几何单测
+- [x] M0 规格冻结 + 骨架 + 几何单测（Domain 层 + 33 条测试完成；App 骨架已建）
 - [ ] M1 单屏左右停靠 + 快捷键
 - [ ] M2 悬停展开 / 收起 + 动画
 - [ ] M3 上下停靠
