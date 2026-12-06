@@ -193,6 +193,91 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
         )
 
+        // 锁屏 / 屏幕睡眠：AX 在这段时间读不到别的应用的窗口（实测窗口列表返回空数组），
+        // 必须暂停探测并保留停靠记录，否则记录会被误删、窗口留在屏幕外再也回不来。
+        observers.append(
+            (
+                workspaceCenter,
+                workspaceCenter.addObserver(
+                    forName: NSWorkspace.screensDidSleepNotification,
+                    object: nil,
+                    queue: .main
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.coordinator?.displayDidSleep()
+                    }
+                }
+            )
+        )
+        observers.append(
+            (
+                workspaceCenter,
+                workspaceCenter.addObserver(
+                    forName: NSWorkspace.screensDidWakeNotification,
+                    object: nil,
+                    queue: .main
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.coordinator?.displayDidWake()
+                    }
+                }
+            )
+        )
+        observers.append(
+            (
+                workspaceCenter,
+                workspaceCenter.addObserver(
+                    forName: NSWorkspace.sessionDidResignActiveNotification,
+                    object: nil,
+                    queue: .main
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.coordinator?.sessionDidLock()
+                    }
+                }
+            )
+        )
+        observers.append(
+            (
+                workspaceCenter,
+                workspaceCenter.addObserver(
+                    forName: NSWorkspace.sessionDidBecomeActiveNotification,
+                    object: nil,
+                    queue: .main
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.coordinator?.sessionDidUnlock()
+                    }
+                }
+            )
+        )
+
+        // 登录窗口发出的锁屏 / 解锁通知：比 session 通知更直接，两个都收着（幂等）。
+        let distributed = DistributedNotificationCenter.default()
+        for (name, locked) in [
+            ("com.apple.screenIsLocked", true),
+            ("com.apple.screenIsUnlocked", false),
+        ] {
+            observers.append(
+                (
+                    distributed,
+                    distributed.addObserver(
+                        forName: Notification.Name(name),
+                        object: nil,
+                        queue: .main
+                    ) { [weak self] _ in
+                        MainActor.assumeIsolated {
+                            if locked {
+                                self?.coordinator?.sessionDidLock()
+                            } else {
+                                self?.coordinator?.sessionDidUnlock()
+                            }
+                        }
+                    }
+                )
+            )
+        }
+
         // 切 Space：收起不是当前空间的展开态（B5）。公开通知有抖动，去抖 150ms。
         observers.append(
             (

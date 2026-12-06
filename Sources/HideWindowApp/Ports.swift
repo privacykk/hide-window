@@ -24,6 +24,56 @@ enum WindowProbeResult: Equatable {
     case unresponsive
 }
 
+/// 句柄失效后重新绑定窗口的结果。
+///
+/// 只回一个 `AXWindow?` 不够：`nil` 既可能是"窗口真的被关了"，也可能是"锁屏 / 屏幕睡眠 /
+/// 应用正在重建窗口 / AX 暂时读不到"。前者要移除记录，后者**绝不能**移除——
+/// 否则窗口会被孤零零留在屏幕外，用户看到的就是"停靠的应用怎么划都不出来"。
+struct WindowRebindResult {
+    /// 重新认出来的句柄；认不出来时为 `nil`。
+    let window: AXWindow?
+    /// 目标进程已经退出（唯一能确定"窗口不可能再回来"的信号）。
+    let appTerminated: Bool
+    /// `kAXWindows` 是否读取成功（成功但列表可能为空）。
+    let windowListReadable: Bool
+    /// 读到的窗口数量（仅 `windowListReadable` 为真时有意义）。
+    let windowCount: Int
+
+    static func rebound(_ window: AXWindow) -> WindowRebindResult {
+        WindowRebindResult(
+            window: window,
+            appTerminated: false,
+            windowListReadable: true,
+            windowCount: 1
+        )
+    }
+
+    static let appGone = WindowRebindResult(
+        window: nil,
+        appTerminated: true,
+        windowListReadable: false,
+        windowCount: 0
+    )
+
+    /// AX 连窗口列表都读不到（锁屏、权限抖动、应用卡死）。
+    static let unreadable = WindowRebindResult(
+        window: nil,
+        appTerminated: false,
+        windowListReadable: false,
+        windowCount: 0
+    )
+
+    /// 窗口列表读到了，但里面没有匹配的窗口。
+    static func notFound(windowCount: Int) -> WindowRebindResult {
+        WindowRebindResult(
+            window: nil,
+            appTerminated: false,
+            windowListReadable: true,
+            windowCount: windowCount
+        )
+    }
+}
+
 /// 窗口探测（只读）。
 ///
 /// 实现必须把 AX 调用放到串行队列，并在主线程回调；调用方不做任何线程假设。
@@ -54,13 +104,14 @@ protocol WindowProbe: AnyObject {
     /// - Parameters:
     ///   - title: 停靠时缓存的窗口标题，用来在应用的多条窗口里认人。
     ///   - expectedFrame: 期望位置（Cocoa 坐标），标题匹配不上时按位置就近匹配。
-    /// - Returns: 重新解析出的句柄；应用已退出或找不到时回调 `nil`。
+    /// - Returns: 重新绑定的结果；调用方据 `WindowRebindResult` 区分
+    ///   "应用没了 / 暂时读不到 / 窗口确实不在" 三种情况。
     func rebind(
         pid: pid_t,
         title: String,
         expectedFrame: CGRect,
         primaryMaxY: CGFloat,
-        _ completion: @escaping (AXWindow?) -> Void
+        _ completion: @escaping (WindowRebindResult) -> Void
     )
 }
 

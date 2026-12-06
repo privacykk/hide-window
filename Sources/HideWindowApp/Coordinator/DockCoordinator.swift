@@ -102,9 +102,24 @@ final class DockCoordinator {
     /// 上一次的指针状态：没动就不做悬停判定（省电）。
     private var lastPointer: CGPoint?
     private var lastModifiers: ModifierMask = []
+    /// 屏幕是否在睡眠。
+    private var displayIsAsleep = false
+    /// 会话是否锁屏（或已切到登录窗口 / 快速用户切换）。
+    ///
+    /// 锁屏期间系统会拒绝跨应用读写窗口（实测：`AXUIElement` 读窗口列表返回空数组），
+    /// 这不是"窗口关闭"。这段时间必须暂停探测、保留全部停靠记录，解锁后再统一回写。
+    private var sessionIsLocked = false
+    /// 系统处于"不该碰窗口"的状态：锁屏、屏幕睡眠、或会话非活动。
+    private var isSystemInactive: Bool { displayIsAsleep || sessionIsLocked }
 
     /// 位置被外部搬走时最多回写几次（每次对账 0.5s，约 3 秒）；超过就认定"搬不回去了"。
     private static let maxReasserts = 6
+
+    /// 窗口列表可读、但连续这么多拍（0.5s/拍，约 10s）都认不回来才认定窗口被关掉。
+    private static let staleRemovalAttempts = 20
+
+    /// 窗口列表为空、且窗口服务器里也没有该应用的窗口：再等约 5s 才移除记录。
+    private static let emptyListRemovalAttempts = 10
 
     private let animations = AnimationDriver()
     private let hoverLoop = HoverLoop()
@@ -265,14 +280,64 @@ final class DockCoordinator {
         refreshWindowLayerState()
     }
 
-    /// 锁屏 / 唤醒后同样强制回到收起态（B13：唤醒后保持收起，不自动展开）。
+    /// 锁屏 / 屏幕睡眠：暂停一切窗口探测与写入，但**保留全部停靠记录**。
     ///
-    /// 唤醒后系统与目标应用普遍会把窗口位置改回各自记住的值，所以这里必须把所有停靠窗口
-    /// 按回停靠位置，并重新算一次 Space 可见性——否则会出现"条带消失、怎么划都不出来"。
-    func systemDidSuspendOrWake() {
+    /// 用户报告：锁屏很久后解锁，停靠的窗口怎么划都不出来。实测复现到根因——
+    /// 锁屏后 AX 读窗口列表返回空数组 / 句柄失效，旧逻辑连续 3 拍（1.5s）认不回来就当成
+    /// "窗口关闭"删了记录；记录一删，窗口还留在屏幕外的收起位置，再也没有东西能把它拉回来。
+    func systemDidEnterInactive(reason: String) {
+        guard machine.dockedCount > 0 else { return }
+        Log.dock.notice("系统进入非活动状态（\(reason, privacy: .public)）：暂停探测，保留 \(self.machine.dockedCount, privacy: .public) 条停靠记录")
+        animations.cancelAll()
+        // 只改状态、不写窗口：锁屏 / 睡眠期间跨应用写入会被系统拒绝（kAXErrorInvalidUIElement）。
         apply(machine.handle(.spaceChanged), origin: .system)
-        reassertAllFrames(reason: "系统唤醒")
+        stripPresenter.present([])
+    }
+
+    /// 屏幕睡眠结束（可能仍处于锁屏，等 `sessionDidUnlock` 再恢复）。
+    func displayDidSleep() {
+        let wasInactive = isSystemInactive
+        displayIsAsleep = true
+        if !wasInactive { systemDidEnterInactive(reason: "屏幕睡眠") }
+    }
+
+    func displayDidWake() {
+        displayIsAsleep = false
+        resumeIfSystemActive(reason: "屏幕唤醒")
+    }
+
+    func sessionDidLock() {
+        let wasInactive = isSystemInactive
+        sessionIsLocked = true
+        if !wasInactive { systemDidEnterInactive(reason: "锁屏") }
+    }
+
+    func sessionDidUnlock() {
+        sessionIsLocked = false
+        resumeIfSystemActive(reason: "解锁")
+    }
+
+    /// 系统睡眠唤醒：屏幕/会话的锁状态不一定变了，所以只清"屏幕睡眠"，由 `resumeIfSystemActive` 判断。
+    ///
+    /// 这里**不要求**先收到过 `didSleep`：应用刚启动、通知丢失、或只收到唤醒通知时也要把窗口按回去。
+    func systemDidSuspendOrWake() {
+        displayIsAsleep = false
+        resumeIfSystemActive(reason: "系统唤醒")
+    }
+
+    /// 只有确认系统已经可用（既没锁屏、也没在屏幕睡眠）时才恢复：回写位置、刷新可见性、拉起轮询。
+    private func resumeIfSystemActive(reason: String) {
+        guard !isSystemInactive else { return }
+        guard machine.dockedCount > 0 else { return }
+        Log.dock.notice("系统恢复活动（\(reason, privacy: .public)）：重新回写 \(self.machine.dockedCount, privacy: .public) 条停靠记录")
+        reassertAllFrames(reason: reason)
         refreshWindowLayerState()
+        if !hoverLoop.isRunning {
+            hoverLoop.start(fps: machine.preferences.pollingFPS)
+        }
+        if reconcileTimer == nil {
+            startReconcile()
+        }
     }
 
     func reloadPreferences() {
@@ -370,6 +435,13 @@ final class DockCoordinator {
         case let .move(id, frame, resize, animated):
             guard let handle = handles[id] else {
                 Log.dock.error("找不到窗口句柄，跳过移动")
+                return
+            }
+            // 锁屏 / 睡眠期间系统拒绝跨应用写窗口（kAXErrorInvalidUIElement）。
+            // 只改状态机，不写窗口，也不覆盖 requestedFrames（避免把"没写成功"当成基线）；
+            // 解锁后 resumeIfSystemActive → reassertAllFrames 会把窗口按回目标位置。
+            guard !isSystemInactive else {
+                Log.dock.debug("系统非活动，暂缓写入窗口位置")
                 return
             }
             if animated, machine.preferences.animationInterval > 0 {
@@ -571,6 +643,8 @@ final class DockCoordinator {
 
     /// 每帧：先推进动画，再做一次悬停判定。
     private func tick(now: TimeInterval) {
+        // 锁屏 / 屏幕睡眠期间不探测指针，也不碰窗口；解锁后由 resumeIfSystemActive 统一恢复。
+        guard !isSystemInactive else { return }
         let wasAnimating = animations.isAnimating
         for frame in animations.tick(now: now) {
             guard let handle = handles[frame.id] else { continue }
@@ -624,13 +698,16 @@ final class DockCoordinator {
             stopPolling()
             return
         }
+        // 锁屏 / 睡眠期间 AX 读不到别的应用的窗口（实测 kAXWindows 返回空数组）。
+        // 这段时间不做任何探测，更不能据此删记录；解锁后 resumeIfSystemActive 会回写并恢复轮询。
+        guard !isSystemInactive else { return }
         guard permission.isGranted else { return }
 
         // 保险：悬停轮询的定时器如果被系统 / 别的原因弄停了，这里把它重新拉起来。
         // 表现上"鼠标怎么划都不展开"就可能是它停了，而对账是同一个 runloop 上的另一个定时器，
         // 只要对账还活着就能自愈。
         if !hoverLoop.isRunning {
-            Log.dock.info("悬停轮询意外停止，重新启动")
+            Log.dock.notice("悬停轮询意外停止，重新启动")
             hoverLoop.start(fps: machine.preferences.pollingFPS)
         }
 
@@ -701,8 +778,12 @@ final class DockCoordinator {
 
     /// 句柄读不到了：先判断应用是不是真的退出了，再尝试重新认回同一条窗口。
     ///
-    /// 以前这里直接 `windowClosed` 删记录——`AXUIElement` 在应用重建窗口、切 Space、
-    /// 休眠唤醒后都会失效，于是用户会遇到"停靠突然失活、划也不出来、只能重新停靠"。
+    /// 这里是"锁屏后停靠失活"的根因所在：旧逻辑只要连续 3 拍（1.5s）认不回来就当成窗口关闭、
+    /// 把记录删掉。但锁屏 / 睡眠期间 AX 读窗口列表会返回空数组——窗口明明还在，只是看不见。
+    /// 记录一删，窗口就永远留在屏幕外的收起位置。现在的规则：
+    /// - 应用退出 → 可以移除（唯一确定的"回不来"）；
+    /// - 系统非活动 / 窗口列表读不到 / 列表为空但窗口服务器里还有窗口 → 保留，一直重试；
+    /// - 列表可读且确实没有我们的窗口 → 等约 10s 再移除（期间可能是应用在重建窗口）。
     private func handleStaleWindow(item: DockedItem, handle: AXWindow) {
         let id = item.id
         let attempts = (goneCounts[id] ?? 0) + 1
@@ -711,11 +792,11 @@ final class DockCoordinator {
         let title = titleCache[id] ?? item.title
         let expected = writtenFrames[id] ?? item.targetFrame
         probe.rebind(pid: handle.pid, title: title, expectedFrame: expected, primaryMaxY: primaryMaxY) {
-            [weak self] rebound in
+            [weak self] result in
             guard let self, let current = self.machine.item(id: id) else { return }
 
-            if let rebound {
-                Log.dock.info("窗口「\(current.title, privacy: .public)」句柄失效，已重新绑定")
+            if let rebound = result.window {
+                Log.dock.notice("窗口「\(current.title, privacy: .public)」句柄失效，已重新绑定（第 \(attempts, privacy: .public) 次尝试）")
                 self.handles[id] = rebound
                 self.goneCounts[id] = 0
                 self.reassertCounts[id] = 0
@@ -724,14 +805,68 @@ final class DockCoordinator {
                 return
             }
 
-            // 应用还在、但暂时认不回来（可能正在重建窗口）：多试几次再下结论。
-            guard attempts >= 3 else {
-                Log.dock.debug("窗口「\(current.title, privacy: .public)」暂时认不回来，第 \(attempts) 次")
+            if result.appTerminated {
+                Log.dock.notice("目标应用已退出，移除停靠记录「\(current.title, privacy: .public)」")
+                self.apply(self.machine.handle(.windowClosed(id: id)), origin: .system)
                 return
             }
-            Log.dock.info("连续 \(attempts) 次找不到窗口「\(current.title, privacy: .public)」，移除停靠记录")
+
+            // 锁屏 / 睡眠 / 读不到窗口列表：不是窗口关闭，保留记录等系统恢复。
+            let screenLocked = self.isScreenLockedNow
+            if self.isSystemInactive || screenLocked || !result.windowListReadable {
+                self.logStaleRetry(
+                    title: current.title,
+                    attempts: attempts,
+                    detail: self.isSystemInactive
+                        ? "系统非活动"
+                        : (screenLocked ? "系统报告已锁屏" : "窗口列表读不到")
+                )
+                return
+            }
+
+            if result.windowCount == 0 {
+                // AX 列表为空，但窗口服务器里还有该应用的窗口：多半是 AX 暂时没列出来。
+                if self.hasAnyWindowFromWindowServer(pid: handle.pid) {
+                    self.logStaleRetry(title: current.title, attempts: attempts, detail: "AX 列表为空但窗口仍存在")
+                    return
+                }
+                guard attempts >= Self.emptyListRemovalAttempts else { return }
+                Log.dock.notice("应用仍在运行但已没有窗口（等了 \(attempts, privacy: .public) 拍），移除停靠记录「\(current.title, privacy: .public)」")
+                self.apply(self.machine.handle(.windowClosed(id: id)), origin: .system)
+                return
+            }
+
+            // 窗口列表可读、里面也有窗口，但就是没有我们这条：给应用重建窗口留足时间。
+            guard attempts >= Self.staleRemovalAttempts else {
+                self.logStaleRetry(title: current.title, attempts: attempts, detail: "列表里有 \(result.windowCount) 条窗口但没有匹配项")
+                return
+            }
+            Log.dock.notice("连续 \(attempts, privacy: .public) 次认不回来（窗口列表可读，共 \(result.windowCount, privacy: .public) 条），移除停靠记录「\(current.title, privacy: .public)」")
             self.apply(self.machine.handle(.windowClosed(id: id)), origin: .system)
         }
+    }
+
+    /// 窗口服务器（`CGWindowList`）里是否还有该应用的普通窗口。
+    ///
+    /// 用来区分"AX 暂时列不出来"和"窗口真的没了"：只要窗口服务器里还在，就绝不能删记录。
+    private func hasAnyWindowFromWindowServer(pid: pid_t) -> Bool {
+        layerProbe.windows(onScreenOnly: false, primaryMaxY: primaryMaxY)
+            .contains { $0.owner == Int32(pid) }
+    }
+
+    /// 直接问系统"现在是否锁屏"（公开 API）。
+    ///
+    /// 锁屏通知万一丢失，这里还有一道兜底：锁屏期间 AX 读不到窗口是正常现象，
+    /// 绝不能因为读不到就删记录。解锁状态下这个键不存在，返回 `false`。
+    private var isScreenLockedNow: Bool {
+        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
+        return (session["CGSSessionScreenIsLocked"] as? NSNumber)?.boolValue ?? false
+    }
+
+    /// 认不回来时的日志：第 1 次和之后每 20 拍（约 10s）记一条，避免刷屏但又能从统一日志里追溯。
+    private func logStaleRetry(title: String, attempts: Int, detail: String) {
+        guard attempts == 1 || attempts % 20 == 0 else { return }
+        Log.dock.notice("窗口「\(title, privacy: .public)」暂时认不回来（第 \(attempts, privacy: .public) 次：\(detail, privacy: .public)），保留停靠记录")
     }
 
     /// 位置和期望值对不上：先分清是谁搬的，再决定"回写"还是"取消停靠"。
@@ -765,7 +900,7 @@ final class DockCoordinator {
                 Log.dock.debug("窗口「\(item.title, privacy: .public)」疑似被拖动，下一拍确认")
                 return
             }
-            Log.dock.info("确认用户拖动停靠窗口「\(item.title, privacy: .public)」，取消停靠")
+            Log.dock.notice("确认用户拖动停靠窗口「\(item.title, privacy: .public)」，取消停靠")
             cancelDockAfterExternalMove(item: item, actual: actual, spaces: spaces)
             return
         }
@@ -776,7 +911,7 @@ final class DockCoordinator {
         let attempts = (reassertCounts[id] ?? 0) + 1
         reassertCounts[id] = attempts
         guard attempts <= Self.maxReasserts else {
-            Log.dock.info("窗口「\(item.title, privacy: .public)」连续 \(attempts) 次被搬走，取消停靠")
+            Log.dock.notice("窗口「\(item.title, privacy: .public)」连续 \(attempts) 次被搬走，取消停靠")
             reassertCounts[id] = 0
             cancelDockAfterExternalMove(item: item, actual: actual, spaces: spaces)
             return
@@ -792,7 +927,7 @@ final class DockCoordinator {
     private func cancelDockAfterExternalMove(item: DockedItem, actual: CGRect, spaces: [ScreenSpace]) {
         let visible = ScreenPicker.visibleRatioAcrossScreens(actual, among: spaces)
         if visible < 0.5 {
-            Log.dock.info("窗口「\(item.title, privacy: .public)」已跑到屏外（可见 \(Int(visible * 100), privacy: .public)%），先恢复原位")
+            Log.dock.notice("窗口「\(item.title, privacy: .public)」已跑到屏外（可见 \(Int(visible * 100), privacy: .public)%），先恢复原位")
             apply(machine.handle(.undock(id: item.id)), origin: .system)
         } else {
             apply(machine.handle(.windowMovedExternally(id: item.id)), origin: .system)
@@ -816,7 +951,7 @@ final class DockCoordinator {
     /// 重新回写所有停靠窗口的位置（唤醒、屏幕变化这类"系统把窗口搬走了"的场景）。
     private func reassertAllFrames(reason: String) {
         guard !machine.items.isEmpty else { return }
-        Log.dock.info("重新回写停靠位置：\(reason, privacy: .public)")
+        Log.dock.notice("重新回写停靠位置：\(reason, privacy: .public)")
         inFlightFrames.removeAll()
         pendingAnimationFrames.removeAll()
         for item in machine.items {
@@ -1122,7 +1257,7 @@ final class DockCoordinator {
             Log.dock.debug("收起「\(title, privacy: .public)」")
 
         case let .windowGone(title, reason):
-            Log.dock.info("移除停靠记录「\(title, privacy: .public)」：\(String(describing: reason), privacy: .public)")
+            Log.dock.notice("移除停靠记录「\(title, privacy: .public)」：\(String(describing: reason), privacy: .public)")
         }
     }
 

@@ -57,6 +57,8 @@ final class FakeProbe: WindowProbe {
     var isUnresponsive = false
     /// 句柄失效后能重新认回来的窗口；nil 表示认不回来。
     var reboundHandle: AXWindow?
+    /// 显式指定的重绑结果（覆盖 `reboundHandle`）：用来模拟"锁屏读不到窗口列表"与"应用已退出"。
+    var rebindResult: WindowRebindResult?
     private(set) var rebindCount = 0
 
     func rebind(
@@ -64,10 +66,16 @@ final class FakeProbe: WindowProbe {
         title: String,
         expectedFrame: CGRect,
         primaryMaxY: CGFloat,
-        _ completion: @escaping (AXWindow?) -> Void
+        _ completion: @escaping (WindowRebindResult) -> Void
     ) {
         rebindCount += 1
-        completion(reboundHandle)
+        if let rebindResult {
+            completion(rebindResult)
+        } else if let reboundHandle {
+            completion(.rebound(reboundHandle))
+        } else {
+            completion(.notFound(windowCount: 1))
+        }
     }
 
     func focusedWindow(_ completion: @escaping (AXWindow?) -> Void) {
@@ -253,14 +261,14 @@ func run() {
     spin(0.35)
     expect(mover.recorder.frames.count == before, "稳定时不再写窗口（新增 \(mover.recorder.frames.count - before) 次）")
 
-    print("[5] 窗口被关闭 → 先尝试重绑，认不回来才移除记录、停止轮询")
+    print("[5] 目标应用退出 → 移除记录、停止轮询")
     probe.isAlive = false
-    spin(0.2)
-    coordinator.reloadPreferences()   // 触发一次状态刷新
-    spin(2.4)
+    probe.rebindResult = .appGone
+    spin(0.8)
     expect(coordinator.dockedCount == 0, "记录已移除")
     expect(!coordinator.isHoverPolling, "轮询已停止")
     probe.isAlive = true
+    probe.rebindResult = nil
 
     print("[6] 重新停靠后取消，窗口回到原始位置")
     probe.frame = CGRect(x: 300, y: 200, width: 800, height: 600)
@@ -520,6 +528,65 @@ func run() {
     pointer.location = CGPoint(x: 900, y: 900) // 收起
     spin(0.8)
     expect(activator.activated.count == activatedBefore, "没激活过就不归还焦点")
+
+    print("[20] 锁屏：AX 读不到窗口列表 → 记录保留；解锁后自愈（「锁屏后停靠失活」回归）")
+    probe.frame = collapsedLeft
+    probe.isAlive = false
+    probe.reboundHandle = nil
+    probe.rebindResult = .notFound(windowCount: 0)   // 实测锁屏时 kAXWindows 返回空数组
+    coordinator.sessionDidLock()
+    spin(3.0)
+    expect(coordinator.dockedCount == 1, "锁屏 3 秒后停靠记录仍在（不再 1.5s 误删）")
+    let writesWhileLocked = mover.recorder.frames.count
+    spin(1.0)
+    expect(mover.recorder.frames.count == writesWhileLocked, "锁屏期间不写窗口（系统会拒绝跨应用写入）")
+    expect(presenter.plans.isEmpty, "锁屏期间不画条带浮层")
+
+    probe.rebindResult = .rebound(handle)
+    coordinator.sessionDidUnlock()
+    spin(1.2)
+    expect(coordinator.dockedCount == 1, "解锁后记录仍在")
+    expect(mover.recorder.frames.last == collapsedLeft, "解锁后回写到收起位置（实测 \(String(describing: mover.recorder.frames.last))）")
+    probe.isAlive = true
+    probe.rebindResult = nil
+    probe.reboundHandle = nil
+    pointer.location = CGPoint(x: 5, y: 500)
+    spin(0.7)
+    expect(mover.recorder.frames.last?.origin.x == 0, "解锁后悬停仍能展开")
+    syncProbe()
+    pointer.location = CGPoint(x: 900, y: 900)
+    spin(0.7)
+    syncProbe()
+
+    print("[21] 窗口真的被关闭（AX 列表为空、窗口服务器里也没有）→ 约 5s 后移除记录")
+    layer.onScreenWindows = []
+    layer.allWindows = []
+    probe.frame = collapsedLeft
+    probe.isAlive = false
+    probe.rebindResult = .notFound(windowCount: 0)
+    spin(6.0)
+    expect(coordinator.dockedCount == 0, "窗口确认关闭后移除记录")
+
+    print("[22] 窗口暂不可读（锁屏/应用重建）绝不因 3 拍失败删除")
+    probe.frame = CGRect(x: 300, y: 200, width: 800, height: 600)
+    pointer.location = CGPoint(x: 900, y: 900)
+    probe.isAlive = true
+    probe.rebindResult = nil
+    coordinator.dockFocusedWindow(to: .left)
+    spin(0.4)
+    probe.isAlive = false
+    probe.rebindResult = .notFound(windowCount: 0)
+    layer.onScreenWindows = [WindowLayerEntry(owner: myPid, frame: collapsedLeft, isOnScreen: true)]
+    layer.allWindows = layer.onScreenWindows
+    spin(8.0)
+    expect(coordinator.dockedCount == 1, "窗口服务器里还有窗口时，等 8 秒也不删记录")
+    probe.isAlive = true
+    probe.rebindResult = nil
+    probe.reboundHandle = handle
+    spin(1.0)
+    probe.reboundHandle = nil
+    coordinator.undockAll()
+    spin(0.6)
 
     print("\n反馈文案：\(messages)")
     if failures.isEmpty {

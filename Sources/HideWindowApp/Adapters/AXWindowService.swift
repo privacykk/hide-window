@@ -91,13 +91,13 @@ final class AXWindowService: WindowProbe, WindowMover {
         title: String,
         expectedFrame: CGRect,
         primaryMaxY: CGFloat,
-        _ completion: @escaping (AXWindow?) -> Void
+        _ completion: @escaping (WindowRebindResult) -> Void
     ) {
         let token = RequestToken()
-        scheduleDeadline(token: token) { completion(nil) }
+        scheduleDeadline(token: token) { completion(.unreadable) }
 
         queue.async { [messagingTimeout] in
-            let window = Self.resolveWindow(
+            let result = Self.resolveWindow(
                 pid: pid,
                 title: title,
                 expectedFrame: expectedFrame,
@@ -105,7 +105,7 @@ final class AXWindowService: WindowProbe, WindowMover {
                 messagingTimeout: messagingTimeout
             )
             guard token.claim() else { return }
-            DispatchQueue.main.async { completion(window) }
+            DispatchQueue.main.async { completion(result) }
         }
     }
 
@@ -358,17 +358,20 @@ final class AXWindowService: WindowProbe, WindowMover {
 
     /// 句柄失效后按「标题 + 位置」在应用里重新认回同一条窗口。
     ///
-    /// 只认标题相同、或位置足够接近的窗口；应用已退出时直接返回 `nil`。
+    /// 返回值刻意区分三种"找不到"：
+    /// - 进程退出 → `.appGone`：记录可以安全移除；
+    /// - 窗口列表读不到 → `.unreadable`：锁屏 / 睡眠 / 应用卡死，**绝不能**当成窗口关闭；
+    /// - 列表读到了但没有匹配 → `.notFound`：由调用方等一段时间再决定。
     private static func resolveWindow(
         pid: pid_t,
         title: String,
         expectedFrame: CGRect,
         primaryMaxY: CGFloat,
         messagingTimeout: Float
-    ) -> AXWindow? {
+    ) -> WindowRebindResult {
         guard let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else {
-            Log.ax.debug("重新绑定失败：进程 \(pid, privacy: .public) 已退出")
-            return nil
+            Log.ax.notice("重新绑定失败：进程 \(pid, privacy: .public) 已退出")
+            return .appGone
         }
 
         let appElement = AXUIElementCreateApplication(pid)
@@ -376,8 +379,8 @@ final class AXWindowService: WindowProbe, WindowMover {
         guard let rawWindows = copyAttribute(appElement, kAXWindowsAttribute),
               CFGetTypeID(rawWindows) == CFArrayGetTypeID()
         else {
-            Log.ax.debug("重新绑定失败：读不到 \(pid, privacy: .public) 的窗口列表")
-            return nil
+            Log.ax.notice("重新绑定失败：读不到 \(pid, privacy: .public) 的窗口列表（锁屏/忙碌/权限？）")
+            return .unreadable
         }
 
         let array = rawWindows as! CFArray
@@ -415,11 +418,11 @@ final class AXWindowService: WindowProbe, WindowMover {
         }
 
         guard let best else {
-            Log.ax.debug("重新绑定失败：\(pid, privacy: .public) 里没有匹配的窗口")
-            return nil
+            Log.ax.notice("重新绑定失败：\(pid, privacy: .public) 的 \(count, privacy: .public) 条窗口里没有匹配项")
+            return .notFound(windowCount: count)
         }
-        Log.ax.info("已重新绑定窗口句柄（pid \(pid, privacy: .public)，距离 \(Int(best.score.truncatingRemainder(dividingBy: 10_000)), privacy: .public)pt）")
-        return AXWindow(element: best.element, pid: pid)
+        Log.ax.notice("已重新绑定窗口句柄（pid \(pid, privacy: .public)，共 \(count, privacy: .public) 条窗口）")
+        return .rebound(AXWindow(element: best.element, pid: pid))
     }
 
     // MARK: - 属性读取工具
