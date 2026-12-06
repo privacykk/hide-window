@@ -69,18 +69,31 @@ final class TriggerSolverTests: XCTestCase {
         XCTAssertLessThanOrEqual(trigger.width, 1.001)
     }
 
-    func testLeaveRectShrinksFromDockedSide() {
+    func testHoverRectGrowsOutwardForHysteresis() {
         let expanded = CGRect(x: 0, y: 200, width: 800, height: 600)
-        let leave = TriggerSolver.leaveRect(expanded: expanded, edge: .left, exposed: 15, extend: 3)
-        XCTAssertEqual(leave.minX, 18, accuracy: 0.001)
-        XCTAssertEqual(leave.width, 782, accuracy: 0.001)
-        XCTAssertEqual(leave.height, 600, accuracy: 0.001)
+        let hover = TriggerSolver.hoverRect(expanded: expanded, edge: .left, slack: 6)
+        XCTAssertEqual(hover.minX, -6, accuracy: 0.001)
+        XCTAssertEqual(hover.maxX, 806, accuracy: 0.001, "向外扩 6pt，避免边缘抖动")
+        XCTAssertEqual(hover.minY, 194, accuracy: 0.001)
+        XCTAssertEqual(hover.height, 612, accuracy: 0.001)
     }
 
-    func testLeaveRectBottom() {
+    func testHoverRectWithZeroSlackEqualsExpandedFrame() {
         let expanded = CGRect(x: 300, y: 0, width: 800, height: 600)
-        let leave = TriggerSolver.leaveRect(expanded: expanded, edge: .bottom, exposed: 8, extend: 3)
-        XCTAssertEqual(leave.minY, 0, accuracy: 0.001)
-        XCTAssertEqual(leave.height, 589, accuracy: 0.001)
+        XCTAssertEqual(TriggerSolver.hoverRect(expanded: expanded, edge: .bottom, slack: 0), expanded)
+    }
+
+    func testTriggerRectIsEmptyWhenBandIsOutsideScreen() {
+        // 上边缘被菜单栏遮住的一半：以可见区裁剪。
+        let collapsed = CGRect(x: 300, y: 1060, width: 800, height: 600)
+        let trigger = TriggerSolver.triggerRect(
+            collapsed: collapsed,
+            edge: .top,
+            screen: screen,
+            exposed: 15,
+            extend: 3
+        )
+        XCTAssertEqual(trigger.maxY, 1055, accuracy: 0.001, "不得越过可见区顶边")
+        XCTAssertTrue(trigger.height > 0)
     }
 }

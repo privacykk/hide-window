@@ -23,14 +23,16 @@
 | 12 | 指针位置 | `NSEvent.mouseLocation`（轮询） | 无 | 不需要输入监控 |
 | 13 | 修饰键状态 | `NSEvent.modifierFlags` | 无 | — |
 | 14 | 当前空间切换 | `NSWorkspace.activeSpaceDidChangeNotification` | 无 | 公开但有已知时序抖动，需去抖 |
-| 15 | 窗口是否在当前空间可见 | 组合判定：`kCGWindowIsOnscreen` + `kAXMinimizedAttribute` + 矩形归属屏 | 辅助功能 | 无单一公开 API，用组合近似 |
+| 15 | 窗口是否在当前空间可见 | 组合判定：`kCGWindowIsOnscreen` + `kAXMinimizedAttribute` + 矩形归属屏 | 辅助功能 | 无单一公开 API，用组合近似。已落地：`CGWindowListCopyWindowInfo` 的 `kCGWindowIsOnscreen` + 按「所属进程 + 位置最近」认窗口（`WindowZOrder.match`），见 TODO B6 |
 | 16 | 最小化 / 全屏判定 | `kAXMinimizedAttribute`、`kAXFullScreenAttribute` | 辅助功能 | — |
-| 17 | 激活窗口 | `kAXRaiseAction` 或 `NSRunningApplication.activate()` | 辅助功能 | 不抢焦点时只用前者 |
+| 17 | 激活窗口 | `kAXRaiseAction` 或 `NSRunningApplication.activate()` | 辅助功能 | 不抢焦点时只用前者。已落地：`kAXRaiseAction` 恒发；另按窗口层级判定仅在被遮挡时用 `AXFrontmost`（失败退回 `NSRunningApplication.activate`）。⚠️ 后台应用的窗口靠 `AXRaise` **无法**越过前台应用，这是公开 API 的硬限制 |
 | 18 | 全局快捷键 | `RegisterEventHotKey`（Carbon，仍受支持）或 MIT 库 | 无 | 不需要输入监控 |
 | 19 | 轻提示 | `UNUserNotificationCenter`（需 app bundle + bundle id）或自绘浮层 | 无 | 自绘可避开授权询问 |
 | 20 | 开机自启 | `SMAppService.mainApp`（macOS 13+） | 无 | 部署目标需 ≥ 13 |
 | 21 | 设置持久化 | `UserDefaults` / JSON 文件 | 无 | 用值类型 + 编解码 |
 | 22 | 窗口移动动画 | 分帧写 `AXPosition`（见 02 §5） | 辅助功能 | 不截图即可有"动画感" |
+| 23 | 屏幕边缘的视觉兜底条（前台应用盖住条带时） | `NSPanel` + `level = .statusBar` + `collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]` + `ignoresMouseEvents` | 无 | 自己的窗口可以随便定层级；这一层与 `FeedbackHUD` 共用配置，`Scripts/smoke-strip.sh` 有真机断言 |
+| 24 | 应用图标（浮层 / 提示用） | `NSRunningApplication.icon` | 无 | 不截图、不要屏幕录制权限 |
 
 ---
 

@@ -21,4 +21,12 @@ xcuserdata/
 # 本地构建缓存
 .tmp/
 .clangcache/
+.home/
 *.log
+
+# 本地打包产物
+dist/
+
+# Python 缓存（tools/ 下的辅助脚本）
+__pycache__/
+*.pyc

@@ -1,0 +1,366 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		043AFA209CEFD5D519CA4259 /* HideWindowApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4737DCD67B930596E3D5D3B /* HideWindowApp.swift */; };
+		7BCE63DEC96A8EB27FB4E021 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15BD7D638BAE3A1901B5320F /* AppDelegate.swift */; };
+		0703F7A12AE78E796760F19E /* StatusBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 677E26A2686E1CEAE108B538 /* StatusBarController.swift */; };
+		BBF4C21C8778DA55507792FD /* AccessibilityPermission.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C28EDD687AD0E4A56774FE9 /* AccessibilityPermission.swift */; };
+		B0B5E1333C3E3492FA939BB7 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F0919951ACC85823143EBD9 /* SettingsView.swift */; };
+		A87D1F81D3E233999501180A /* HideWindowCore in Frameworks */ = {isa = PBXBuildFile; productRef = C92145CC7ADF9AE5B0890BD1 /* HideWindowCore */; };
+		BF0000000000000000000001 /* Ports.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000001 /* Ports.swift */; };
+		BF0000000000000000000002 /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000002 /* Log.swift */; };
+		BF0000000000000000000004 /* AXWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000004 /* AXWindow.swift */; };
+		BF0000000000000000000005 /* AXWindowService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000005 /* AXWindowService.swift */; };
+		BF0000000000000000000006 /* NSScreenCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000006 /* NSScreenCatalog.swift */; };
+		BF0000000000000000000007 /* HotkeyCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000007 /* HotkeyCenter.swift */; };
+		BF0000000000000000000008 /* DockCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000008 /* DockCoordinator.swift */; };
+		BF0000000000000000000009 /* NSEventPointerSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000009 /* NSEventPointerSource.swift */; };
+		BF000000000000000000000A /* AnimationDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000000A /* AnimationDriver.swift */; };
+		BF000000000000000000000B /* HoverLoop.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000000B /* HoverLoop.swift */; };
+		BF000000000000000000000C /* FeedbackHUD.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000000C /* FeedbackHUD.swift */; };
+		BF000000000000000000000D /* SettingsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000000D /* SettingsWindowController.swift */; };
+		BF000000000000000000000E /* WindowLayerProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000000E /* WindowLayerProbe.swift */; };
+		BF000000000000000000000F /* StripOverlayController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000000F /* StripOverlayController.swift */; };
+		BF0000000000000000000010 /* NSWorkspaceAppActivator.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000010 /* NSWorkspaceAppActivator.swift */; };
+		IC0000000000000000000002 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = IC0000000000000000000001 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		5ED545FBBBE507BF40898632 /* HideWindow.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HideWindow.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E4737DCD67B930596E3D5D3B /* HideWindowApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HideWindowApp.swift; sourceTree = "<group>"; };
+		15BD7D638BAE3A1901B5320F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		677E26A2686E1CEAE108B538 /* StatusBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarController.swift; sourceTree = "<group>"; };
+		2C28EDD687AD0E4A56774FE9 /* AccessibilityPermission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityPermission.swift; sourceTree = "<group>"; };
+		8F0919951ACC85823143EBD9 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		FE0000000000000000000001 /* Ports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ports.swift; sourceTree = "<group>"; };
+		FE0000000000000000000002 /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
+		FE0000000000000000000004 /* AXWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXWindow.swift; sourceTree = "<group>"; };
+		FE0000000000000000000005 /* AXWindowService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXWindowService.swift; sourceTree = "<group>"; };
+		FE0000000000000000000006 /* NSScreenCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NSScreenCatalog.swift; sourceTree = "<group>"; };
+		FE0000000000000000000007 /* HotkeyCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyCenter.swift; sourceTree = "<group>"; };
+		FE0000000000000000000008 /* DockCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockCoordinator.swift; sourceTree = "<group>"; };
+		FE0000000000000000000009 /* NSEventPointerSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NSEventPointerSource.swift; sourceTree = "<group>"; };
+		FE000000000000000000000A /* AnimationDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimationDriver.swift; sourceTree = "<group>"; };
+		FE000000000000000000000B /* HoverLoop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoverLoop.swift; sourceTree = "<group>"; };
+		FE000000000000000000000C /* FeedbackHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackHUD.swift; sourceTree = "<group>"; };
+		FE000000000000000000000D /* SettingsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowController.swift; sourceTree = "<group>"; };
+		FE000000000000000000000E /* WindowLayerProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowLayerProbe.swift; sourceTree = "<group>"; };
+		FE000000000000000000000F /* StripOverlayController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StripOverlayController.swift; sourceTree = "<group>"; };
+		FE0000000000000000000010 /* NSWorkspaceAppActivator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NSWorkspaceAppActivator.swift; sourceTree = "<group>"; };
+		IC0000000000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C18F88D444D8FE65E18D39E9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A87D1F81D3E233999501180A /* HideWindowCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		4EAE695AD1F489F78EA3E1C6 = {
+			isa = PBXGroup;
+			children = (
+				A06F777731C5DB32F6D75702 /* HideWindowApp */,
+				IC0000000000000000000003 /* Resources */,
+				2AC8BA37DAC32D5437812408 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A06F777731C5DB32F6D75702 /* HideWindowApp */ = {
+			isa = PBXGroup;
+			children = (
+				E4737DCD67B930596E3D5D3B /* HideWindowApp.swift */,
+				15BD7D638BAE3A1901B5320F /* AppDelegate.swift */,
+				677E26A2686E1CEAE108B538 /* StatusBarController.swift */,
+				2C28EDD687AD0E4A56774FE9 /* AccessibilityPermission.swift */,
+				8F0919951ACC85823143EBD9 /* SettingsView.swift */,
+				FE000000000000000000000D /* SettingsWindowController.swift */,
+				GR0000000000000000000002 /* Coordinator */,
+				GR0000000000000000000001 /* Adapters */,
+				FE0000000000000000000001 /* Ports.swift */,
+				FE0000000000000000000002 /* Log.swift */,
+			);
+			path = Sources/HideWindowApp;
+			sourceTree = "<group>";
+		};
+		2AC8BA37DAC32D5437812408 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5ED545FBBBE507BF40898632 /* HideWindow.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		GR0000000000000000000001 /* Adapters */ = {
+			isa = PBXGroup;
+			children = (
+				FE0000000000000000000004 /* AXWindow.swift */,
+				FE0000000000000000000005 /* AXWindowService.swift */,
+				FE0000000000000000000006 /* NSScreenCatalog.swift */,
+				FE0000000000000000000007 /* HotkeyCenter.swift */,
+				FE0000000000000000000009 /* NSEventPointerSource.swift */,
+				FE000000000000000000000C /* FeedbackHUD.swift */,
+				FE000000000000000000000E /* WindowLayerProbe.swift */,
+				FE0000000000000000000010 /* NSWorkspaceAppActivator.swift */,
+				FE000000000000000000000F /* StripOverlayController.swift */,
+			);
+			path = Adapters;
+			sourceTree = "<group>";
+		};
+		GR0000000000000000000002 /* Coordinator */ = {
+			isa = PBXGroup;
+			children = (
+				FE0000000000000000000008 /* DockCoordinator.swift */,
+				FE000000000000000000000A /* AnimationDriver.swift */,
+				FE000000000000000000000B /* HoverLoop.swift */,
+			);
+			path = Coordinator;
+			sourceTree = "<group>";
+		};
+		IC0000000000000000000003 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				IC0000000000000000000001 /* Assets.xcassets */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D8F09D293676FBB694089B11 /* HideWindow */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E589D98E9C10B6E6EF092B1C /* Build configuration list for PBXNativeTarget "HideWindow" */;
+			buildPhases = (
+				C4D5163706E5908DC9E032F3 /* Sources */,
+				C18F88D444D8FE65E18D39E9 /* Frameworks */,
+				4FDAD6DB49035FA75C21467D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HideWindow;
+			packageProductDependencies = (
+				C92145CC7ADF9AE5B0890BD1 /* HideWindowCore */,
+			);
+			productName = HideWindow;
+			productReference = 5ED545FBBBE507BF40898632 /* HideWindow.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					D8F09D293676FBB694089B11 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+				};
+			};
+			buildConfigurationList = B61A476A5531CC175278BDCF /* Build configuration list for PBXProject "HideWindow" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hans",
+				en,
+				Base,
+			);
+			mainGroup = 4EAE695AD1F489F78EA3E1C6;
+			packageReferences = (
+				780D982B772D81790612ADA4 /* XCLocalSwiftPackageReference "." */,
+			);
+			productRefGroup = 2AC8BA37DAC32D5437812408 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D8F09D293676FBB694089B11 /* HideWindow */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		4FDAD6DB49035FA75C21467D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				IC0000000000000000000002 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C4D5163706E5908DC9E032F3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				043AFA209CEFD5D519CA4259 /* HideWindowApp.swift in Sources */,
+				7BCE63DEC96A8EB27FB4E021 /* AppDelegate.swift in Sources */,
+				0703F7A12AE78E796760F19E /* StatusBarController.swift in Sources */,
+				BBF4C21C8778DA55507792FD /* AccessibilityPermission.swift in Sources */,
+				B0B5E1333C3E3492FA939BB7 /* SettingsView.swift in Sources */,
+				BF0000000000000000000001 /* Ports.swift in Sources */,
+				BF0000000000000000000002 /* Log.swift in Sources */,
+				BF0000000000000000000004 /* AXWindow.swift in Sources */,
+				BF0000000000000000000005 /* AXWindowService.swift in Sources */,
+				BF0000000000000000000006 /* NSScreenCatalog.swift in Sources */,
+				BF0000000000000000000007 /* HotkeyCenter.swift in Sources */,
+				BF0000000000000000000008 /* DockCoordinator.swift in Sources */,
+				BF0000000000000000000009 /* NSEventPointerSource.swift in Sources */,
+				BF000000000000000000000A /* AnimationDriver.swift in Sources */,
+				BF000000000000000000000B /* HoverLoop.swift in Sources */,
+				BF000000000000000000000C /* FeedbackHUD.swift in Sources */,
+				BF000000000000000000000D /* SettingsWindowController.swift in Sources */,
+				BF000000000000000000000E /* WindowLayerProbe.swift in Sources */,
+				BF0000000000000000000010 /* NSWorkspaceAppActivator.swift in Sources */,
+				BF000000000000000000000F /* StripOverlayController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		8944727564BE032A3A78742E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 13.5;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		11CD355A9DCE9F9B9EB9677C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.5;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		C0D19117B7B3F9A5845212BA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 kevin. MIT License.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.2.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kevin.hidewindow;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		0E4F17677D796D1FEFE0ADA6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 kevin. MIT License.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.2.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kevin.hidewindow;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B61A476A5531CC175278BDCF /* Build configuration list for PBXProject "HideWindow" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8944727564BE032A3A78742E /* Debug */,
+				11CD355A9DCE9F9B9EB9677C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E589D98E9C10B6E6EF092B1C /* Build configuration list for PBXNativeTarget "HideWindow" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0D19117B7B3F9A5845212BA /* Debug */,
+				0E4F17677D796D1FEFE0ADA6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		780D982B772D81790612ADA4 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ".";
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		C92145CC7ADF9AE5B0890BD1 /* HideWindowCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 780D982B772D81790612ADA4 /* XCLocalSwiftPackageReference "." */;
+			productName = HideWindowCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}

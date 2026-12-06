@@ -4,6 +4,10 @@
 
 ## 1. 里程碑（按 1 人全职估算）
 
+> **现状（2026-12-06）**：M0 / M1 / M2 已完成；M3、M4、M5 的几何与生命周期部分基本完成
+> （刘海规避、逐窗口 Space 判定除外）；M6 的设置面板可用，自启/本地化待做；M7 待做。
+> 逐条状态与剩余项见 `TODO.md`。
+
 | 阶段 | 周期 | 交付物 | 验收标准（可测） |
 |---|---|---|---|
 | **M0 规格冻结 + 骨架** | 2d | 私有仓库、自选 LICENSE、THIRD-PARTY、本规格包入 `docs/`、Domain 值类型、几何求解器 + 单测 | 几何用例全绿；`xcodebuild test` 可跑；仓库无任何上游文件 |
@@ -81,6 +85,12 @@
 | S10 | `dock(A)` → `enabled=false` | idle | 恢复原始位置 |
 | S11 | 展开动画中 `undock(A)` | idle | 动画取消，不跳变，最终位置为原始矩形 |
 | S12 | `dock(A,left)` → 用户拖动 A 300pt | idle | 判定外部移动，取消停靠 |
+| S13 | `dock(A,left)` → `pointerTick(off屏幕集合含 A)` | collapsed | 不可见窗口不参与触发（B6 近似实现） |
+| S14 | 展开 A → `pointerTick(off屏幕集合含 A)` | collapsed | 看不见的展开态立即收起 |
+| S15 | 展开 A | expanded | 命令顺序为 `raise(A)` → `move(A, 展开矩形)`（先置顶再滑动） |
+| S16 | A 收起、条带被别的应用盖住 | collapsed | 生成 1 条 `StripOverlayPlan`，矩形 = 条带 ∩ 可见区 |
+| S17 | S16 → 展开 A | expanded | 浮层让位（present 空数组） |
+| S18 | 展开时激活了目标应用 → 收起 | collapsed | 焦点归还给展开前的前台应用；没激活过则不还 |
 
 ---
 
@@ -91,6 +101,12 @@
 - [ ] 连续快速按 10 次停靠快捷键，无重复记录、无位置漂移
 - [ ] 同时停靠 3 个窗口（左右上），互不干扰
 - [ ] 停靠中睡眠再唤醒，窗口仍在正确位置且为收起态
+- [ ] 停靠中让目标应用重载窗口（浏览器刷新 / Electron 重载），条带与悬停仍然有效（句柄重绑）
+- [ ] 展开一个被前台窗口压住的停靠窗口：展开后该窗口在最上层（必要时已切到前台）
+- [ ] 切到别的 Space 再回来，条带仍在、悬停正常、不会把别的 Space 的应用激活
+- [ ] 前台应用铺满屏幕（最大化 / 全屏）时，屏幕边缘能看到带图标的浮层条
+- [ ] 展开被遮挡的窗口后鼠标离开，键盘焦点回到原来的应用；关闭该设置项后不再归还
+- [ ] 浮层不挡点击、不出现在 Mission Control 窗口列表、不成为 key 窗口
 - [ ] 停靠中改分辨率（缩放切 1.0 ↔ 1.2），位置正确
 - [ ] Stage Manager 开启时可用
 - [ ] 「显示器有独立空间」两种状态各测一遍
@@ -105,13 +121,14 @@
 - [ ] `arm64` + `x86_64` 通用二进制
 - [ ] 最低系统 macOS 13.5（App target 部署目标；SwiftPM 只能写 `.v13`）
 - [ ] 依赖版本锁定（无 branch/main 引用）
-- [ ] CI 三件事：构建、单测、`grep -rn "CGS\|_silgen_name\|SkyLight"` 必须为空
+- [ ] CI 三件事：构建、单测、`grep -rnE "CGSMainConnectionID|CGSCopyManagedDisplaySpaces|_silgen_name|SkyLight" Sources/` 必须为空
+  （不要写成裸 `CGS`：会误伤 `CGSize`，CI 里也按这个精确列表检查）
 
 **签名与分发**
 - [ ] Developer ID 签名（`codesign --deep --options runtime`）
 - [ ] Hardened Runtime 开启
 - [ ] `notarytool` 公证 + `stapler` 装订
-- [ ] DMG 制作，拖拽安装体验
+- [ ] DMG 制作，拖拽安装体验（`Scripts/package-dmg.sh` 已就绪，默认 ad-hoc；Developer ID/公证待证书）
 - [ ] 首次启动引导：辅助功能授权说明 + 重启提示
 
 **文档与合规**

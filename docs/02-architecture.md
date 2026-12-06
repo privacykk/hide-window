@@ -51,17 +51,30 @@
 | `PlacementSolver` | 计算收起态/展开态目标矩形 | (屏幕, 窗口尺寸, 边, 暴露宽度, 当前位置) → 矩形 |
 | `TriggerSolver` | 计算触发区与离开判定区 | (屏幕, 收起矩形, 展开矩形, 加宽) → 矩形 |
 | `ScreenPicker` | 判定窗口所属屏幕；屏幕消失时选替代屏 | (窗口矩形, 屏幕列表) → 屏幕标识 |
+| `DockPlanner` | 把一次停靠指令变成完整几何方案（含原始矩形、收起/展开矩形） | (窗口矩形, 屏幕列表, 边, 暴露宽度) → `DockPlan` |
+| `RestorePlanner` | 判定取消停靠该回到哪里；不可用时给主屏居中兜底 | (原始矩形, 屏幕列表) → 矩形 / `nil` |
 | `HoverResolver` | 给定指针位置与所有停靠项，决定唯一动作 | → `展开(id)` / `收起(id)` / `无` |
+| `WindowZOrder` | 窗口层级：按「进程 + 位置」认窗口、判断是否被别的应用遮挡、按设置决定是否激活应用 | (窗口服务器快照, 目标矩形) → 要不要激活 |
+| `StripOverlay` | 收起条浮层的几何与策略：条带矩形、按策略决定显示与否 | (收起矩形, 屏幕, 窗口层级快照) → 浮层矩形 / 不显示 |
 | `DockStateMachine` | 状态与转移的纯函数实现 | (状态, 事件) → (新状态, 副作用列表) |
 
-副作用以**命令值**（如 `移动窗口(id, 目标矩形)`、`播放动画(id)`）返回，由协调者执行——这样状态机可纯测。
+副作用以**命令值**返回，由协调者执行——这样状态机可纯测。
+
+已落地为 `DockStateMachine`：`handle(DockEvent) -> DockTransition{commands, notices, itemsChanged}`。
+`commands` 是 `move / raise / restore / forget / startHoverPolling / stopHoverPolling`，
+`notices` 供 App 层记日志、弹提示、刷新菜单。回放测试见
+`Tests/HideWindowCoreTests/DockStateMachineTests.swift`，协调者侧的整链路验证见
+`Tools/CoordinatorSmoke`。
 
 ### 2.2 Ports（协议层）
 
 | 协议 | 能力 | 说明 |
 |---|---|---|
 | `WindowProbe` | 枚举前台应用的窗口、读几何、读标题、读状态（最小化/全屏）、读窗口 ID | 只读 |
-| `WindowMover` | 写几何（位置/尺寸）、激活窗口 | 写，需辅助功能权限 |
+| `WindowMover` | 写几何（位置/尺寸）、把窗口带到最前（可选激活应用） | 写，需辅助功能权限 |
+| `WindowLayerProbe` | 窗口层级快照（`CGWindowList`，「前 → 后」，含 `kCGWindowIsOnscreen`） | 只读，不需要权限 |
+| `StripPresenter` | 画 / 更新 / 移除条带浮层（本应用自己的 `.statusBar` 面板） | 写，不需要权限 |
+| `AppActivator` | 读当前前台应用、把指定应用切到前台（用于置顶兜底与收起时归还焦点） | 写，不需要权限 |
 | `ScreenCatalog` | 屏幕列表快照、屏幕变更通知 | 只读 + 观察 |
 | `PointerSource` | 指针位置、按下状态、修饰键快照 | 轮询式 |
 | `SpaceWatch` | 当前空间变化通知、窗口是否在当前空间可见 | 观察 |
@@ -76,6 +89,24 @@
 持有：当前停靠项集合（值类型数组）、状态机实例、各 Port 引用、动画驱动。
 响应：快捷键、指针轮询 tick、屏幕变更、空间变更、设置变更、辅助功能权限变更。
 对外暴露：`dock(window, edge)`、`undock(id)`、`undockAll()`、`setEnabled(_:)`。
+
+自愈职责（docs/01 §2.5，长时间使用不失活）：
+
+| 情况 | 协调者的处理 |
+|---|---|
+| 句柄读不到（`invalidUIElement`）但进程还在 | `probe.rebind(pid:title:expectedFrame:)` 重新认回窗口并回写位置，连续 3 次失败才移除记录 |
+| 位置被外部搬走 | 先回写停靠位置（最多 6 次），不立刻取消停靠；连续两拍"鼠标在窗口里且在动"才判定为用户拖动 |
+| 窗口跑到屏外后要取消停靠 | 先恢复原始位置再取消（绝不"记录删了、窗口还在屏外"） |
+| 系统唤醒 | 收起展开态 + 重新回写所有停靠位置 + 刷新 Space 可见性 |
+| 轮询 / App Nap | 轮询期间 `ProcessInfo.beginActivity(.userInitiatedAllowingIdleSystemSleep)`；对账发现轮询停了就重启 |
+| 条带被前台应用盖住 | 对账时用同一套层级模型判断条带是否被遮挡，把矩形交给 `StripPresenter` 画浮层（默认仅被遮挡时） |
+| 展开时为目标应用置顶而激活了它 | 收起时若前台仍是目标应用，用 `AppActivator` 把焦点还给展开前的前台应用 |
+
+层级职责（docs/01 §2.4，窗口"在下一层"）：
+
+`DockCommand.raise(id:)` 到达时，协调者按 `hw.reveal.zOrder` 决定：
+先恒发 `AXRaise`；若策略要求且 `WindowZOrder` 判定"被别的应用遮挡"（或总是激活），
+再 `AXFrontmost` 激活目标应用并聚焦该窗口。目标窗口不在当前 Space 时只 `AXRaise`。
 
 ---
 
@@ -149,9 +180,14 @@ axX = cocoaX
 **不截图、不合成**：展开就是移动窗口本身。
 
 - 收起 → 展开：在 `duration` 内把窗口位置从收起矩形插值到展开矩形；使用系统窗口动画能力有限，因此采用**分帧写入位置**（如 60fps，每帧一次 `WindowMover.setFrame`）。
-- 性能约束：单次动画最多 40 帧；若某帧写入失败，直接跳到目标帧。
+- 纯计算在 Domain（`AnimationPlanner`：缓入缓出插值 + `maximumFrameCount = 40`），
+  驱动在 App（`AnimationDriver`）：只回答"这一帧该写哪个矩形"。
+- 性能约束：单次动画最多 40 帧；**界面上不等人**——上一帧的 AX 写入还没返回时跳过本帧，
+  但把被跳过的目标挂起，前一帧一返回就补写，保证**末帧一定落地**。
 - 取消：任何新事件到达时，以**当前实际位置**作为新起点，避免跳变。
-- 60fps 轮询只在有停靠项时运行；动画期间提高到目标帧率，结束后回落。
+- 轮询节拍（`HoverLoop`）只在有停靠项时运行；指针与修饰键都没有变化且没有动画在跑时
+  直接跳过悬停判定（省电）。
+- 菜单打开期间暂停悬停判定（`isHoverSuspended`），避免菜单操作触发窗口动画。
 
 ---
 

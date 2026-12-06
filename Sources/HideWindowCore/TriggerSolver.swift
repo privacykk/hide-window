@@ -50,39 +50,17 @@ public enum TriggerSolver {
         return rect
     }
 
-    /// 展开态窗口的"离开判定"区域：从停靠侧向内缩进 `inset`，
-    /// 避免鼠标停在触发区里导致来回抖动。
-    public static func leaveRect(
-        expanded: CGRect,
-        edge: Edge,
-        inset: CGFloat
-    ) -> CGRect {
-        var rect = expanded
-        let inset = max(0, inset)
-        switch edge {
-        case .left:
-            rect.origin.x += inset
-            rect.size.width -= inset
-        case .right:
-            rect.size.width -= inset
-        case .top:
-            rect.origin.y += inset
-            rect.size.height -= inset
-        case .bottom:
-            rect.size.height -= inset
-        }
-        rect.size.width = max(0, rect.size.width)
-        rect.size.height = max(0, rect.size.height)
-        return rect
-    }
-
-    /// `leaveRect` 的便捷入口：缩进量 = 暴露宽度 + 触发区延伸。
-    public static func leaveRect(
-        expanded: CGRect,
-        edge: Edge,
-        exposed: CGFloat,
-        extend: CGFloat
-    ) -> CGRect {
-        leaveRect(expanded: expanded, edge: edge, inset: max(0, exposed) + max(0, extend))
+    /// 展开态的"保持展开"区域：窗口矩形向外扩 `slack` 作为迟滞带。
+    ///
+    /// 为什么是向外扩而不是向内缩（docs/01 §4.4 旧写法是向内缩，那是个 bug）：
+    /// 触发展开时鼠标必然停在贴边条带里，而条带在展开矩形之内；
+    /// 若把条带从判定区里扣掉，鼠标一进入就既"在触发区"又"不在保持区"，
+    /// 展开/收起会在同一帧反复触发（抖动）。向外扩一段迟滞带后：
+    /// - 鼠标在窗口内、或刚越过窗口边缘一小段 → 保持展开；
+    /// - 鼠标真正离开到迟滞带之外 → 收起。
+    public static func hoverRect(expanded: CGRect, edge: Edge, slack: CGFloat) -> CGRect {
+        let slack = max(0, slack)
+        guard slack > 0 else { return expanded }
+        return expanded.insetBy(dx: -slack, dy: -slack)
     }
 }
