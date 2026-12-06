@@ -7,6 +7,11 @@
 
 ### Added
 
+- **GitHub Actions 自动发布**：只在 `master` 收到 push 时触发，依次跑私有 API 检查与
+  单测、用 `package-dmg.sh` 打通用二进制 DMG、创建 GitHub Release 并附 SHA-256。
+  Release 正文由 `Scripts/release-notes.sh` 生成「简洁版功能变更点」：只保留本文件每条
+  变更的标题、按新增/修复/变更分组；本文件没内容时退化为 Conventional Commits 归类。
+  同一版本重复推送会自动改用 `v<版本>-ci.<构建号>` tag，不覆盖旧 Release。
 - **收起条浮层**（用户报告「条带被前台应用盖住 / 看起来像没渲染」）：前台应用铺满屏幕时，
   停靠窗口露出的那条边会被盖住，公开 API 无法把别人的窗口提到前台应用之上——
   由本应用自己画一条浮层兜底。面板用 `NSPanel` + `level = .statusBar`

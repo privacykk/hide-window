@@ -1,41 +1,140 @@
-name: CI
+# 只有 main 分支收到 push 时才跑：校验 → 打包 DMG → 创建 GitHub Release。
+#
+# 约定：
+# - Release 正文由 Scripts/release-notes.sh 生成（简洁版功能变更点）。
+# - 版本号取 Xcode 工程的 MARKETING_VERSION；同一个版本再次推送时 tag 自动变成
+#   v<版本>-ci.<构建号>，不会覆盖已经发布的 v<版本>。
+# - 当前是 ad-hoc 签名（仓库还没有 Developer ID / 公证凭据）。接入正式签名时，
+#   在「打包 DMG」前加证书导入，并把命令改成
+#   ./Scripts/package-dmg.sh --signing developer-id --notarize ...
+#
+# 本仓库默认分支目前叫 main；如果 GitHub 上的默认分支也是 main，把下面的 main
+# 改成 main（或在本地执行 git branch -m main main 后推送）。
+
+name: CI / Release
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+    push:
+        branches: [main]
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ci-release-${{ github.ref }}
+    cancel-in-progress: false
 
 jobs:
-  domain-tests:
-    name: Domain 单元测试
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: swift test
-        run: swift test
+    verify:
+        name: 校验（私有 API + 单元测试）
+        runs-on: macos-latest
+        timeout-minutes: 20
+        steps:
+            - name: 检出代码
+              uses: actions/checkout@v4
 
-  app-build:
-    name: App 构建（不签名）
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: xcodebuild
-        run: |
-          xcodebuild -project HideWindow.xcodeproj \
-            -scheme HideWindow \
-            -configuration Debug \
-            -derivedDataPath ./DerivedData \
-            build CODE_SIGNING_ALLOWED=NO
+            - name: 私有 API 静态检查
+              run: |
+                  set -euo pipefail
+                  if grep -rn "_silgen_name\|CGSMainConnectionID\|CGSCopyManagedDisplaySpaces\|SkyLight" Sources/; then
+                    echo "::error::发现私有 API 符号，禁止发布"
+                    exit 1
+                  fi
+                  echo "未发现私有 API 符号"
 
-  policy:
-    name: 私有 API 静态检查
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: 禁止私有符号
-        run: |
-          if grep -rn "_silgen_name\|CGSMainConnectionID\|CGSCopyManagedDisplaySpaces\|SkyLight" Sources/; then
-            echo "::error::发现私有 API 符号，禁止合入"
-            exit 1
-          fi
-          echo "未发现私有 API 符号"
+            - name: 单元测试
+              run: swift test
+
+    release:
+        name: 打包 DMG 并发布
+        needs: verify
+        runs-on: macos-latest
+        timeout-minutes: 30
+        permissions:
+            contents: write
+        steps:
+            - name: 检出代码（含 tag 与完整历史，用于生成变更点）
+              uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+
+            - name: 计算版本号与 tag
+              id: meta
+              run: |
+                  set -euo pipefail
+                  version="$(sed -n 's/^[[:space:]]*MARKETING_VERSION = \(.*\);/\1/p' \
+                    HideWindow.xcodeproj/project.pbxproj | head -1)"
+                  [[ -n "$version" ]] || { echo "::error::读不到 MARKETING_VERSION"; exit 1; }
+
+                  build_number="$(date -u +%Y%m%d)${GITHUB_RUN_NUMBER}"
+
+                  # 已有 v<版本> 且指向本次提交（重跑）：复用原 tag / Release；
+                  # 已有但指向旧提交（版本号没升）：用带构建号的 tag，避免覆盖旧 Release。
+                  existing=""
+                  if git rev-parse -q --verify "refs/tags/v${version}" >/dev/null; then
+                    existing="v${version}"
+                  fi
+                  if [[ -n "$existing" \
+                        && "$(git rev-parse "${existing}^{commit}")" == "$GITHUB_SHA" ]]; then
+                    tag="$existing"
+                  elif [[ -n "$existing" ]]; then
+                    tag="v${version}-ci.${build_number}"
+                  else
+                    tag="v${version}"
+                  fi
+
+                  {
+                    echo "version=$version"
+                    echo "build_number=$build_number"
+                    echo "tag=$tag"
+                    echo "title=HideWindow ${version} (build ${build_number})"
+                  } >> "$GITHUB_OUTPUT"
+
+                  echo "版本：${version}，构建号：${build_number}，tag：${tag}"
+
+            - name: 生成 Release Notes（简洁版）
+              run: |
+                  set -euo pipefail
+                  ./Scripts/release-notes.sh \
+                    --version "${{ steps.meta.outputs.version }}" \
+                    --build "${{ steps.meta.outputs.build_number }}" \
+                    --tag "${{ steps.meta.outputs.tag }}" \
+                    --output build/release-notes.md
+                  cat build/release-notes.md >> "$GITHUB_STEP_SUMMARY"
+
+            - name: 打包 DMG（ad-hoc）
+              run: |
+                  set -euo pipefail
+                  ./Scripts/package-dmg.sh \
+                    --version "${{ steps.meta.outputs.version }}" \
+                    --build-number "${{ steps.meta.outputs.build_number }}"
+
+            - name: 创建 / 更新 GitHub Release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TAG: ${{ steps.meta.outputs.tag }}
+                  TITLE: ${{ steps.meta.outputs.title }}
+                  VERSION: ${{ steps.meta.outputs.version }}
+              run: |
+                  set -euo pipefail
+                  dmg="dist/HideWindow-${VERSION}-adhoc.dmg"
+                  sum="${dmg}.sha256"
+                  for f in "$dmg" "$sum"; do
+                    [[ -f "$f" ]] || { echo "::error::缺少产物：$f"; exit 1; }
+                  done
+
+                  if gh release view "$TAG" >/dev/null 2>&1; then
+                    gh release upload "$TAG" "$dmg" "$sum" --clobber
+                    gh release edit "$TAG" --title "$TITLE" --notes-file build/release-notes.md
+                  else
+                    gh release create "$TAG" "$dmg" "$sum" \
+                      --target "$GITHUB_SHA" \
+                      --title "$TITLE" \
+                      --notes-file build/release-notes.md
+                  fi
+
+            - name: 输出产物摘要
+              run: |
+                  set -euo pipefail
+                  cat "dist/HideWindow-${{ steps.meta.outputs.version }}-adhoc.dmg.sha256"
+                  du -h "dist/HideWindow-${{ steps.meta.outputs.version }}-adhoc.dmg"

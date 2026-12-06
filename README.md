@@ -133,6 +133,34 @@ dist/HideWindow-0.2.1-adhoc.dmg.sha256
 
 ---
 
+## 自动发布（GitHub Actions）
+
+工作流见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)，**只在 `master` 收到 push 时触发**：
+
+> 分支名以工作流为准：本仓库本地默认分支目前叫 `main`。如果 GitHub 上也用 `main`，
+> 把工作流里的 `master` 改成 `main`（或先执行 `git branch -m main master` 再推送）。
+
+1. 校验：私有 API 静态检查 + `swift test`
+2. 生成 Release Notes：`Scripts/release-notes.sh` 输出「简洁版功能变更点」
+3. 打包：`Scripts/package-dmg.sh`（arm64 + x86_64，ad-hoc 稳定签名）
+4. 发布：创建 GitHub Release，附 DMG 与 SHA-256
+
+Release 正文只保留每条变更的标题，按「新增 / 修复 / 变更」分组；数据来自
+`CHANGELOG.md` 的 `[Unreleased]` 段（为空时用对应版本段），CHANGELOG 没有内容时退化为
+按 Conventional Commits 归类的提交标题。本地预览：
+
+```bash
+./Scripts/release-notes.sh --version 0.2.1
+```
+
+Tag 规则：`v<版本>` 未被占用时直接发布 `v<版本>`；同一版本再次推送时改用
+`v<版本>-ci.<构建号>`，不会覆盖旧 Release。构建号 = UTC 日期 + Actions 运行序号。
+
+> 当前发布包仍是 ad-hoc 签名（未公证）。接入 Developer ID 后，在「打包 DMG」前导入证书，
+> 把命令改成 `./Scripts/package-dmg.sh --signing developer-id --notarize ...` 即可。
+
+---
+
 ## 应用图标
 
 `Resources/` 里是**纯代码生成**的应用图标（无第三方素材，Pillow 绘制、4× 超采样后各尺寸降采样）：
@@ -196,6 +224,7 @@ Scripts/build-app.sh              构建 .app（签名参数与 Xcode 对齐，�
 Scripts/sign-stable.sh            给已有 .app（如 Xcode 产物）补稳定签名
 Scripts/smoke-signing.sh          签名稳定性回归（两次构建 DR 必须相同且非 cdhash）
 Scripts/package-dmg.sh            本地 DMG 打包
+Scripts/release-notes.sh          生成「简洁版」Release Notes（CI 与本地共用）
 docs/                             clean-room 规格包（行为规格、架构、公开 API 对照、路线图）
 TODO.md                           待办与暂缓事项
 THIRD-PARTY.md                    第三方依赖与许可
