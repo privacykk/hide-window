@@ -22,6 +22,20 @@
 
 ### Fixed
 
+- **`StripOverlayController` 的并发警告（Swift 6 语言模式下是错误）**：`StripPresenter` 是
+  nonisolated 协议，实现类却是 `@MainActor`，编译期报 `ConformanceIsolation`——
+  「主线程隔离的方法去满足非隔离的协议要求」。浮层端口本来只有主线程用法
+  （建 `NSPanel`、跑 `NSAnimationContext`，调用方 `DockCoordinator` 也是 `@MainActor`），
+  因此把 `StripPresenter` 协议本身标成 `@MainActor`，让要求与实现在同一隔离域；
+  `Tools/CoordinatorSmoke` 的 `FakePresenter` 同步加上 `@MainActor`。现在整个 App 编译零警告
+- **`Scripts/build-app.sh` 失败时说明不清**：加了 `errtrace` + `ERR` 陷阱，失败时打印出错行号与
+  命中的命令，并清掉只有空壳、没有可执行文件的半成品 `.app`；链接后补一条兜底断言，
+  不会再出现「留着一个空 `HideWindow.app`、却不知道到底哪一步挂了」的情况
+- **`Scripts/package-dmg.sh` 构建失败的诊断**：`xcodebuild` 现在把日志同时写到
+  `build/dmg/xcodebuild.log` 与终端；失败时按日志内容给出可执行的处理办法——
+  最常见的是受限终端 / 沙箱里 `~/Library/Caches/org.swift.swiftpm` 不可写
+  （SwiftPM 解析本地包要写清单缓存，构建在第 0 步就挂，表现为「脚本跑完没有 dmg」），
+  提示改成在普通终端重跑或用 `--skip-build` 复用已构建产物
 - **停靠后长时间会"失活"（用户报告）**：条带消失 / 鼠标怎么划都不展开 / 只能重新停靠才恢复。
   根因是三条"过早就放弃"的逻辑，外加系统把后台菜单栏应用降频：
   - **句柄失效被当成窗口关闭**：`AXUIElement` 在应用重建窗口（浏览器刷新 / Electron 重载）、

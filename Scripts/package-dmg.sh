@@ -148,6 +148,9 @@ if [[ "$DO_BUILD" -eq 1 ]]; then
     # 先清掉旧产物，避免 --skip-build 误用上一次配置生成的 app
     rm -rf "$APP_PATH"
 
+    # xcodebuild 的日志同时打到终端与文件：失败时才能回头判断是哪种失败。
+    XCB_LOG="$BUILD_ROOT/xcodebuild.log"
+    set +e
     xcodebuild \
         -project "$PROJECT" \
         -scheme "$SCHEME" \
@@ -161,7 +164,25 @@ if [[ "$DO_BUILD" -eq 1 ]]; then
         CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
         CODE_SIGNING_ALLOWED=NO \
         CODE_SIGNING_REQUIRED=NO \
-        build
+        build 2>&1 | tee "$XCB_LOG" | tail -40
+    XCB_STATUS="${PIPESTATUS[0]}"
+    set -e
+
+    if [[ "$XCB_STATUS" -ne 0 ]]; then
+        # 受限终端 / 沙箱里最常见的失败：xcodebuild 解析本地 SwiftPM 包时要写
+        # ~/Library/Caches/org.swift.swiftpm，被拒后整个构建就停在这里，
+        # 表现为「脚本跑完没有 dmg」。这条诊断写死在这里，省得再猜。
+        if grep -q "org.swift.swiftpm" "$XCB_LOG" 2>/dev/null; then
+            die "$(printf '%s\n' \
+                "xcodebuild 无法写入 ~/Library/Caches/org.swift.swiftpm，构建在第 0 步就失败了，所以没有 dmg。" \
+                "这不是代码问题：该目录在沙箱 / 受限终端里不可写（SwiftPM 解析本地包要写清单缓存）。处理办法：" \
+                "  1) 在普通「终端.app」里重跑：./Scripts/package-dmg.sh（推荐）" \
+                "  2) 或用 xcodebuild 手动构建好 Release 产物后：./Scripts/package-dmg.sh --skip-build" \
+                "  3) 只想要 .app（不出 dmg）：./Scripts/build-app.sh  # 产物 build/app/HideWindow.app" \
+                "完整日志：${XCB_LOG}")"
+        fi
+        die "xcodebuild 构建失败（退出码 ${XCB_STATUS}），完整日志：${XCB_LOG}"
+    fi
 else
     log "跳过构建，复用 $APP_PATH"
     [[ -d "$APP_PATH" ]] || die "--skip-build 需要已有构建产物：$APP_PATH"

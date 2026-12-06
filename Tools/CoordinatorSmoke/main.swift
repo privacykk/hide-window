@@ -122,6 +122,7 @@ final class FakeMover: WindowMover {
     }
 }
 
+@MainActor
 final class FakePresenter: StripPresenter {
     private(set) var plans: [StripOverlayPlan] = []
     private(set) var presentCount = 0

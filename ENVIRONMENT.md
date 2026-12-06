@@ -196,6 +196,8 @@ docs/                      clean-room 规格包与工程文档
 | `swift test` 报子进程沙箱错误 | 加 `--disable-sandbox`（见上） |
 | Xcode 提示包未解析 | File → Packages → Reset Package Caches |
 | `xcodebuild` 报 `cannot open .../org.swift.swiftpm/manifests/...dia` | 在沙箱/受限终端里 `~/Library/Caches` 不可写；在普通终端重试，或改用 `./Scripts/smoke-coordinator.sh` 做验证 |
+| 跑了 `./Scripts/build-app.sh` 却没有 dmg | `build-app.sh` **只出 `.app`**（`build/app/HideWindow.app`）。要 dmg（通用二进制 + 签名 + 校验）用 `./Scripts/package-dmg.sh`，产物在 `dist/HideWindow-<版本>-adhoc.dmg` |
+| 编译报 `ConformanceIsolation` 警告 / 在 Swift 6 下变成错误 | 协议要求是 nonisolated，而实现类是 `@MainActor`，两者跨隔离域。给**协议本身**加 `@MainActor`（参照 `Ports.swift` 里的 `StripPresenter`），不要给实现放宽隔离 |
 
 ## 禁止
 

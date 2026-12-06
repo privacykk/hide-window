@@ -119,6 +119,12 @@ protocol WindowLayerProbe: AnyObject {
 ///
 /// 前台应用铺满屏幕时，停靠窗口露出的那条边会被盖住——公开 API 无法把别人的窗口提到
 /// 前台应用之上，所以由本应用自己画一条浮层兜底（自己的窗口可以设成 `.statusBar` 层级）。
+///
+/// 主线程绑定：实现方要建 / 改 `NSPanel` 与 `NSAnimationContext`，只能在主线程跑；
+/// 调用方（`DockCoordinator`）本身也是 `@MainActor`。因此这里显式标注 `@MainActor`，
+/// 让协议要求与实现处于同一个隔离域——否则 Swift 6 会把「非隔离要求由主线程隔离方法
+/// 满足」判定为数据竞争（`#ConformanceIsolation`，Swift 6 语言模式下是错误）。
+@MainActor
 protocol StripPresenter: AnyObject {
     /// 同步浮层集合。实现方负责按 id 复用 / 创建 / 移除面板，并做淡入淡出。
     /// 传空数组等于"全部隐藏"。

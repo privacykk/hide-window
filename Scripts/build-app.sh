@@ -22,7 +22,7 @@
 #
 # 注意：Xcode 的 "Sign to Run Locally" 默认仍是 cdhash。要让 Xcode 产物也稳定，
 # 用 ./Scripts/sign-stable.sh <app> 补签，或直接用本脚本。原理见 ENVIRONMENT.md。
-set -euo pipefail
+set -Eeuo pipefail   # -E（errtrace）：函数内部的失败也触发 ERR 陷阱，便于定位卡在哪一步
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -55,6 +55,25 @@ usage() {
 USAGE
     exit 0
 }
+
+# 失败时把"哪一行、哪条命令、退出码"打到 stderr。
+# 目的：编译器警告在终端里很长，失败原因有时被夹在中间看不清；
+# 明确说明「这一步失败、产物没生成」比只留一句 error 更不容易被误读成"没出包但也不知道为什么"。
+fail_report() {
+    local status=$1 line=$2 cmd=$3 app="${APP:-}"
+    printf '\n✗ 构建失败（退出码 %s），没有生成可用的 %s.app\n' "$status" "${APP_NAME:-HideWindow}" >&2
+    printf '  位置：Scripts/build-app.sh:%s\n' "$line" >&2
+    printf '  命令：%s\n' "$cmd" >&2
+    # 清掉半成品：失败时 `rm -rf` + `mkdir` 已经建好空壳 .app（甚至可能带签名），
+    # 留着会让人以为"出包了"，或被后续脚本当成可用产物。只删"没有可执行文件"的那种。
+    if [[ -n "$app" && "$app" == *.app && -d "$app" ]] \
+        && [[ ! -x "$app/Contents/MacOS/${APP_NAME:-HideWindow}" ]]; then
+        rm -rf -- "$app"
+        printf '  已清理半成品目录：%s\n' "$app" >&2
+    fi
+    exit "$status"
+}
+trap 'fail_report "$?" "$LINENO" "$BASH_COMMAND"' ERR
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -157,6 +176,13 @@ swiftc -module-name "${APP_NAME}" \
     -I "${BUILD_ROOT}" -L "${BUILD_ROOT}" -lHideWindowCore \
     -o "${APP}/Contents/MacOS/${APP_NAME}" \
     $(find Sources/HideWindowApp -name '*.swift')
+
+# 兜底断言：链接"看似成功"却没产出可执行文件（例如 -o 指向被删掉的目录）时立刻报错，
+# 不要带着一个空壳 .app 走到签名步骤——那会让人以为"没出包"却又不知道为什么。
+if [[ ! -x "${APP}/Contents/MacOS/${APP_NAME}" ]]; then
+    printf '\n✗ 链接没有产出可执行文件：%s\n' "${APP}/Contents/MacOS/${APP_NAME}" >&2
+    exit 1
+fi
 
 # Info.plist：键与 Xcode 工程里的 GENERATE_INFOPLIST_FILE + INFOPLIST_KEY_* 一一对应。
 cat > "${APP}/Contents/Info.plist" <<PLIST
