@@ -8,8 +8,7 @@
 #   在「打包 DMG」前加证书导入，并把命令改成
 #   ./Scripts/package-dmg.sh --signing developer-id --notarize ...
 #
-# 本仓库默认分支目前叫 main；如果 GitHub 上的默认分支也是 main，把下面的 main
-# 改成 main（或在本地执行 git branch -m main main 后推送）。
+# 发布分支固定为 main；如果以后改名，同时更新下面的 branches 与 README / CONTRIBUTING。
 
 name: CI / Release
 

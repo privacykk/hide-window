@@ -7,7 +7,7 @@
 
 ### Added
 
-- **GitHub Actions 自动发布**：只在 `master` 收到 push 时触发，依次跑私有 API 检查与
+- **GitHub Actions 自动发布**：只在 `main` 收到 push 时触发，依次跑私有 API 检查与
   单测、用 `package-dmg.sh` 打通用二进制 DMG、创建 GitHub Release 并附 SHA-256。
   Release 正文由 `Scripts/release-notes.sh` 生成「简洁版功能变更点」：只保留本文件每条
   变更的标题、按新增/修复/变更分组；本文件没内容时退化为 Conventional Commits 归类。

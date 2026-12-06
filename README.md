@@ -135,10 +135,8 @@ dist/HideWindow-0.2.1-adhoc.dmg.sha256
 
 ## 自动发布（GitHub Actions）
 
-工作流见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)，**只在 `master` 收到 push 时触发**：
-
-> 分支名以工作流为准：本仓库本地默认分支目前叫 `main`。如果 GitHub 上也用 `main`，
-> 把工作流里的 `master` 改成 `main`（或先执行 `git branch -m main master` 再推送）。
+工作流见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)，**只在 `main` 收到 push 时触发**
+（合并 / 推送到 `main` 即自动发布）：
 
 1. 校验：私有 API 静态检查 + `swift test`
 2. 生成 Release Notes：`Scripts/release-notes.sh` 输出「简洁版功能变更点」

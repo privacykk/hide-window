@@ -58,12 +58,11 @@ Closes #7
 
 ## 发布
 
-推送到发布分支（工作流里配置为 `master`）即自动发布，GitHub Actions 会依次跑校验、
-打包 DMG 并创建 GitHub Release：
+推送到 `main` 即自动发布，GitHub Actions 会依次跑校验、打包 DMG 并创建 GitHub Release：
 
 1. 发布前把 `CHANGELOG.md` 的 `[Unreleased]` 提升为 `[x.y.z] - YYYY-MM-DD`
    （Release Notes 直接读这一段，只保留每条标题，别把细节写成正文）
-2. 合并 / 推送到 `master`：`.github/workflows/ci.yml` 自动执行
+2. 合并 / 推送到 `main`：`.github/workflows/ci.yml` 自动执行
    私有 API 检查 + `swift test` → Release 通用二进制 → DMG → GitHub Release
 3. 本地出包仍可手动：`./Scripts/package-dmg.sh`；只预览 Release 正文：
    `./Scripts/release-notes.sh --version <x.y.z>`
